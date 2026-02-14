@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { Plus, Edit3, Trash2, AlignLeft, AlignCenter, AlignRight } from 'lucide-react'
+import { Plus, Edit3, Trash2, AlignLeft, AlignCenter, AlignRight, ScanText, Loader2 } from 'lucide-react'
 import type { SlideData, TextOverlay, Rect } from '../types'
+import { sampleBackgroundColor, cropImageRegion, runOcr } from '../utils/imageUtils'
 
 interface Props {
   activeSlide: SlideData | undefined
@@ -40,7 +41,6 @@ function hexOnly(color: string): string {
 
 function alphaFrom(color: string): number {
   if (color.length === 9) return parseInt(color.slice(7, 9), 16) / 255
-  if (color.length === 7) return 1
   return 1
 }
 
@@ -57,8 +57,27 @@ const Sidebar: React.FC<Props> = ({
   onUpdateOverlays,
 }) => {
   const [form, setForm] = useState<FormState>(DEFAULT_FORM)
-  const [bgAlpha, setBgAlpha] = useState(0.6)
+  const [bgAlpha, setBgAlpha] = useState(0.85)
+  const [isOcrRunning, setIsOcrRunning] = useState(false)
+  const [isDetectingColor, setIsDetectingColor] = useState(false)
 
+  // 선택 영역이 생기면 배경색 자동 감지
+  useEffect(() => {
+    if (!selection || !activeSlide || selectedOverlayId) return
+
+    setIsDetectingColor(true)
+    sampleBackgroundColor(activeSlide.dataUrl, selection, activeSlide.width, activeSlide.height)
+      .then(({ bgColor, textColor }) => {
+        setForm((prev) => ({
+          ...prev,
+          backgroundColor: bgColor,
+          fontColor: textColor,
+        }))
+      })
+      .finally(() => setIsDetectingColor(false))
+  }, [selection, activeSlide, selectedOverlayId])
+
+  // 선택된 오버레이가 바뀌면 폼 채우기
   useEffect(() => {
     if (selectedOverlayId && activeSlide) {
       const ov = activeSlide.overlays.find((o) => o.id === selectedOverlayId)
@@ -75,14 +94,31 @@ const Sidebar: React.FC<Props> = ({
         vAlign: ov.vAlign ?? 'top',
         letterSpacing: ov.letterSpacing ?? 0,
       })
-    } else if (selection) {
-      setForm(DEFAULT_FORM)
-      setBgAlpha(0.6)
+    } else if (selection && !selectedOverlayId) {
+      setForm((prev) => ({ ...DEFAULT_FORM, backgroundColor: prev.backgroundColor, fontColor: prev.fontColor }))
+      setBgAlpha(0.85)
     }
   }, [selectedOverlayId, activeSlide, selection])
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
+
+  // OCR 실행 - Tesseract.js를 CDN에서 로드
+  const handleOcr = async () => {
+    if (!selection || !activeSlide) return
+    setIsOcrRunning(true)
+    try {
+      const croppedUrl = await cropImageRegion(activeSlide.dataUrl, selection)
+      await runOcr(croppedUrl, (text) => {
+        if (text) update('newText', text)
+      })
+    } catch (err) {
+      console.error('OCR 오류:', err)
+      alert('텍스트 인식에 실패했습니다.')
+    } finally {
+      setIsOcrRunning(false)
+    }
+  }
 
   const handleAdd = () => {
     if (!selection) return
@@ -155,6 +191,21 @@ const Sidebar: React.FC<Props> = ({
 
         {(isAddMode || isEditMode) && (
           <div className="space-y-3">
+            {/* OCR 버튼 (추가 모드에서만) */}
+            {isAddMode && (
+              <button
+                onClick={handleOcr}
+                disabled={isOcrRunning}
+                className="w-full flex items-center justify-center gap-2 bg-violet-700 hover:bg-violet-600 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg px-3 py-2.5 text-sm font-bold transition-colors"
+              >
+                {isOcrRunning ? (
+                  <><Loader2 size={16} className="animate-spin" />AI 텍스트 인식 중...</>
+                ) : (
+                  <><ScanText size={16} />AI 분석 (OCR) 실행</>
+                )}
+              </button>
+            )}
+
             {/* 텍스트 */}
             <div>
               <label className={labelClass}>텍스트</label>
@@ -163,7 +214,7 @@ const Sidebar: React.FC<Props> = ({
                 rows={3}
                 value={form.newText}
                 onChange={(e) => update('newText', e.target.value)}
-                placeholder="텍스트를 입력하세요..."
+                placeholder="텍스트를 입력하거나 OCR로 자동 인식..."
               />
             </div>
 
@@ -194,7 +245,7 @@ const Sidebar: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* 폰트 패밀리 */}
+            {/* 폰트 */}
             <div>
               <label className={labelClass}>폰트</label>
               <select
@@ -211,7 +262,7 @@ const Sidebar: React.FC<Props> = ({
               </select>
             </div>
 
-            {/* 폰트 굵기 */}
+            {/* 굵기 */}
             <div>
               <label className={labelClass}>굵기</label>
               <select
@@ -236,7 +287,11 @@ const Sidebar: React.FC<Props> = ({
                 />
               </div>
               <div className="flex-1">
-                <label className={labelClass}>배경 색상</label>
+                <label className={labelClass}>
+                  배경 색상
+                  {isDetectingColor && <span className="ml-1 text-violet-400 text-[10px]">감지 중...</span>}
+                  {!isDetectingColor && isAddMode && <span className="ml-1 text-green-400 text-[10px]">자동 감지</span>}
+                </label>
                 <input
                   type="color"
                   className="w-full h-9 bg-slate-700 rounded-lg cursor-pointer border border-slate-600"
