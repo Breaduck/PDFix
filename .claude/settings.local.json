@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"C:\\\\Users\\\\hiyoo\\\\코딩\\\\notebook lm 수정\")",
+      "Bash(test:*)",
+      "Bash(tree:*)",
+      "Bash(dir /b \"C:\\\\Users\\\\hiyoo\\\\코딩\\\\notebook lm 수정\")",
+      "Bash(npm create:*)",
+      "Bash(npm install:*)",
+      "Bash(dir:*)",
+      "Bash(npm run build:*)",
+      "Bash(npx vite:*)",
+      "Bash(git init:*)",
+      "Bash(git remote add:*)",
+      "Bash(Set-Content -Path \"C:\\\\Users\\\\hiyoo\\\\코딩\\\\notebook lm 수정\\\\.gitignore\" -Value \"# Dependencies\nnode_modules/\nnpm-debug.log*\nyarn-debug.log*\nyarn-error.log*\n\n# Build output\ndist/\nbuild/\nout/\n\n# Environment variables\n.env\n.env.local\n.env.development.local\n.env.test.local\n.env.production.local\n\n# OS files\n.DS_Store\nThumbs.db\n\n# Editor directories\n.vscode/\n.idea/\n\n# Logs\nlogs/\n*.log\n\n# Cache\n.cache/\n.parcel-cache/\" -Encoding UTF8)",
+      "Bash(git add:*)"
+    ]
+  }
+}
